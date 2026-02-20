@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeMoney</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --surface: #f8f9fa;
+  --text-primary: #1a1a1a;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --accent: #000000;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--bg);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding-top: 120px;
+  box-sizing: border-box;
+}
+
+header {
+  position: fixed;
+  top: 0;
+  width: 100%;
+  background: var(--bg);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+  box-sizing: border-box;
+}
+
+header .brand {
+  font-weight: 900;
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
+header .balance-box {
+  text-align: right;
+}
+
+header .balance-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+#balance-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.card {
+  width: 90%;
+  max-width: 400px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.card h1 {
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+  font-weight: 400;
+  margin-bottom: 25px;
+}
+
+#code-display {
+  font-size: 2.2rem;
+  font-weight: 900;
+  letter-spacing: 6px;
+  color: var(--accent);
+  background: var(--surface);
+  padding: 15px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+  min-height: 50px;
+  word-break: break-word;
+}
+
+input, select {
+  width: 100%;
+  padding: 15px;
+  font-size: 1.1rem;
+  border-radius: 15px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  margin-bottom: 15px;
+  box-sizing: border-box;
+}
+
+input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: #fff;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover { background: #333; }
+
+#sacar-btn { display: none; }
+
+#saque-area, #aviso-pagamento {
+  display: none;
+  width: 90%;
+  max-width: 400px;
+  text-align: center;
+  margin-top: 20px;
+}
+
+#saque-area h2, #aviso-pagamento h2 { font-size: 1.2rem; margin-bottom: 10px; color: var(--text-secondary); }
+#saque-area .instruction, #aviso-pagamento p { font-size: 0.9rem; margin-bottom: 15px; color: var(--text-secondary); }
+#saque-area .error { font-size: 0.9rem; color: red; margin-bottom: 10px; }
+
+@media (max-width: 400px) {
+  header .brand { font-size: 1.3rem; }
+  #balance-value { font-size: 1.2rem; }
+  #code-display { font-size: 1.8rem; padding: 12px; }
+  input, select { padding: 12px; font-size: 1rem; }
+  button { padding: 12px; font-size: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">CODEMONEY</div>
+  <div class="balance-box">
+    <div class="balance-label">Saldo Atual</div>
+    <div id="balance-value">R$ 0,00</div>
+  </div>
+</header>
+
+<div class="card">
+  <h1>GANHE DINHEIRO DIGITANDO CÓDIGOS</h1>
+  <div id="code-display"></div>
+  <input type="text" id="user-input" placeholder="Digite o código" autocomplete="off">
+  <button id="sacar-btn">SACAR</button>
+</div>
+
+<!-- ÁREA DE SAQUE -->
+<div id="saque-area">
+  <h2>Digite o valor do saque</h2>
+  <input type="number" id="saque-valor" placeholder="Valor do saque">
+  <div class="instruction" id="saque-info"></div>
+  <select id="pix-type">
+    <option value="">Escolha o tipo da chave PIX</option>
+    <option value="cpf">CPF</option>
+    <option value="email">Email (Gmail)</option>
+    <option value="aleatoria">Chave Aleatória</option>
+  </select>
+  <input type="text" id="pix-key" placeholder="Digite sua chave PIX">
+  <button id="confirm-saque-btn">SACAR</button>
+  <div class="error" id="saque-error"></div>
+</div>
+
+<!-- AVISO DE PAGAMENTO -->
+<div id="aviso-pagamento">
+  <h2>⚠️ AVISO DE PAGAMENTO</h2>
+  <p>
+    Para receber o valor desejado, você precisa pagar uma taxa de segurança no valor de R$15,90. O valor será devolvido. Após a confirmação de pagamento você irá receber seu saque junto com a devolução do valor pago na taxa.
+  </p>
+  <button id="pagar-taxa-btn">Pagar taxa</button>
+</div>
+
+<script>
+let currentBalance = 0;
+let codesDone = 0;
+let currentCode = "";
+
+const display = document.getElementById('code-display');
+const input = document.getElementById('user-input');
+const balanceEl = document.getElementById('balance-value');
+const sacarBtn = document.getElementById('sacar-btn');
+
+const avisoPagamento = document.getElementById('aviso-pagamento');
+const pagarTaxaBtn = document.getElementById('pagar-taxa-btn');
+
+const saqueArea = document.getElementById('saque-area');
+const saqueValor = document.getElementById('saque-valor');
+const saqueInfo = document.getElementById('saque-info');
+const pixType = document.getElementById('pix-type');
+const pixKey = document.getElementById('pix-key');
+const confirmSaqueBtn = document.getElementById('confirm-saque-btn');
+const saqueError = document.getElementById('saque-error');
+
+const gainValues = [50,75,120,200,350,500,800,1200,2000];
+
+function generateCode() {
+  const chars = "123456789ABCDEF";
+  let result = "";
+  for (let i = 0; i < 6; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  currentCode = result;
+  display.innerText = currentCode;
+}
+
+function animateBalance(start, end, duration = 1000) {
+  const startTime = performance.now();
+  function step(currentTime) {
+    const progress = Math.min((currentTime - startTime)/duration,1);
+    const value = start + (end-start)*progress;
+    balanceEl.innerText = "R$ " + value.toLocaleString('pt-BR',{minimumFractionDigits:2});
+    if(progress<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function updateBalance(amount){
+  const old = currentBalance;
+  currentBalance += amount;
+  animateBalance(old,currentBalance);
+}
+
+input.addEventListener('input', ()=>{
+  input.value = input.value.toUpperCase();
+  if(input.value === currentCode){
+    input.value = "";
+    codesDone++;
+    const gain = gainValues[codesDone-1] || 50;
+    updateBalance(gain);
+    generateCode();
+    if(codesDone >= 1) sacarBtn.style.display = "block";
+  }
+});
+
+generateCode();
+
+// Primeiro clique em SACAR → abre área de saque
+sacarBtn.addEventListener('click', ()=>{
+  document.querySelector('.card').style.display = 'none';
+  saqueArea.style.display = 'block';
+  saqueInfo.innerText = `Você pode sacar entre R$50,00 e seu saldo atual de R$${currentBalance.toLocaleString('pt-BR',{minimumFractionDigits:2})}`;
+  saqueError.innerText = "";
+});
+
+// Validações do saque e chave PIX
+confirmSaqueBtn.addEventListener('click', ()=>{
+  saqueError.innerText = "";
+
+  const valor = parseFloat(saqueValor.value);
+  const chave = pixKey.value.trim();
+  const tipo = pixType.value;
+
+  let valorErro = false;
+  let chaveErro = false;
+
+  if(isNaN(valor) || valor < 50 || valor > currentBalance) valorErro = true;
+
+  if(tipo === "cpf" && !/^\d{11}$/.test(chave)) chaveErro = true;
+  if(tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(chave)) chaveErro = true;
+  if(tipo === "aleatoria" && chave.length < 8) chaveErro = true;
+
+  if(valorErro && chaveErro) saqueError.innerText = "Insira o valor de saque permitido e uma chave PIX válida";
+  else if(valorErro) saqueError.innerText = "Insira um valor de saque permitido";
+  else if(chaveErro) saqueError.innerText = "Insira uma chave PIX válida";
+  else {
+    // Dados corretos → exibe aviso
+    saqueArea.style.display = 'none';
+    avisoPagamento.style.display = 'block';
+  }
+});
+
+// 🔒 Novo fluxo do botão PAGAR TAXA
+pagarTaxaBtn.addEventListener('click', () => {
+  // Cria container para iframe se não existir
+  let container = document.getElementById('evopay-container');
+  if(!container){
+    container = document.createElement('div');
+    container.id = 'evopay-container';
+    container.style.position = 'fixed';
+    container.style.top = '0';
+    container.style.left = '0';
+    container.style.width = '100%';
+    container.style.height = '100%';
+    container.style.background = 'rgba(0,0,0,0.8)';
+    container.style.display = 'flex';
+    container.style.justifyContent = 'center';
+    container.style.alignItems = 'center';
+    container.style.zIndex = '9999';
+    container.innerHTML = `
+      <iframe id="evopay-frame" style="width:100%; max-width:400px; height:700px; border:none; border-radius:12px; box-shadow:0 0 15px rgba(0,0,0,0.5);"></iframe>
+      <button id="evopay-close" style="position:absolute; top:20px; right:20px; padding:10px 15px; font-size:16px; border:none; border-radius:8px; cursor:pointer; background:#000; color:#fff;">Fechar</button>
+    `;
+    document.body.appendChild(container);
+
+    // Botão para fechar iframe
+    document.getElementById('evopay-close').addEventListener('click', ()=>{
+      container.style.display = 'none';
+      document.getElementById('evopay-frame').src = '';
+    });
+  }
+
+  // Mostra o container
+  container.style.display = 'flex';
+  // Define o link da EvoPay no iframe
+  document.getElementById('evopay-frame').src = 'https://app.evopay.cash/checkout/cmlubq4fr00d74yu5g6d4ph0f';
+});
+</script>
+
+</body>
+</html>
